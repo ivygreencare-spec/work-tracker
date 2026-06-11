@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌿 Work Tracker Local</title>
+    
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+    <style>
+        .progress-bar-bg { background: #e2e8f0; border-radius: 99px; height: 7px; overflow: hidden; margin-top: 4px; }
+        .progress-bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+        .search-input { padding: 9px 14px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; width: 200px; outline: none; }
+        .search-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,0.2); }
+        .mark-all-btn:hover { opacity: 0.85; }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; background: #f8fafc;">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+        const INITIAL_DATA = {
+          "Crew 1": {
+            Monday:    [["38","Brooke, Lynton"],["38","Conwell, Brent"],["38","Thomas, Barbara"],["38","Palmer, Dale"],["38","Davis, Mitzie-Ann"],["26","Lyons, Jan (2W)"],["26","Muller, Karen (2W)"],["38","Spurlock, Trey"],["38","Ploeckelmann, T."],["32","Upadhyay, Brajesh"],["38","Tarnauskas, N."],["38","Inman, Veronika"],["34","Rahim, Rehman"]],
+            Tuesday:   [["38","Hood, Jackie"],["38","Spears, Michelle"],["38","McDonald, Reed"],["38","Mucklow, Robert"],["38","Harvey, Doug"],["26","Jelinek, M (2W)"],["38","Tolen, Greg"],["38","Hickey, AnnMarie"],["32","Seaman, T"],["40","Tasker, Mike"],["38","Kendall, Butch"],["38","Milani, John"]],
+            Wednesday: [["38","McEldoon, Danny"],["34","Brown, Steve"],["38","Kranz, Kevin"],["38","Morris, Hatice"],["38","Charton, Jill"],["38","Marsh, Stephen"],["38","MacGregor, John"],["40","Jungers, Mark"],["40","Fass, Matthew"],["38","Frederick, Jessica"],["38","North, Linda"],["38","Hudson, Carol"],["33","The Fairways"]],
+            Thursday:  [["36","Governors Row"],["38","Nirenberg, Mary"],["38","Goldman, Janet"],["38","Dixon, Buck"],["38","Brem, Linda"],["38","Burran, Kevin"],["38","Brown, Susan"],["38","Degolian, Roch"],["38","Freeman, Jim"]],
+            Friday:    [["38","Central Park"],["38","Prokop, Marsha"],["38","Jong, Kim"],["38","Henry-Day, Marcia"],["38","Cobblestone Creek"]],
+            Saturday:  [["24","Medium 54 (2W)"],["24","Medium 85 (2W)"]],
+          },
+          "Crew 2": {
+            Monday:    [["40","Blueberry Hill"],["42","Cypress Pointe"],["34","Hunter, Virginia"]],
+            Tuesday:   [["34","Annelise (B/Ent)"],["10","Annelise (C/P)"],["26","Annelise (P/G)2W"],["38","Queen, Nicole"],["34","Nolan, Ed"],["38","Marshall, Annette"],["38","Gaulani, Saleem"],["52","Hilton PTC"]],
+            Wednesday: [["52","BMW (WEEKLY)"],["38","Amcon"],["21","Hawkins, June (2W)"],["32","Frederick, Hubert"],["34","Kraft, Alfonza"],["38","Ruiz, Bianca"],["36","Harris, John"],["32","King, Rae Presley"],["38","Cox, Lois"],["38","Banks, Autumn"]],
+            Thursday:  [["32","Aneke, Chris"],["38","Coccia, Lois (1)"],["38","The Enclave HOA"],["38","Owens, Rod"],["38","Villarreal, Mike"],["32","Clemmons, Carol"],["38","The Resgistry HOA"],["38","Almanza, Miguel"],["38","Moulds, David"],["38","Bell, Joy"],["38","Acosta, Mike"],["38","Mandrik, Brandy"],["38","Conyack, Howard"],["38","Dalke, Matthew"]],
+            Friday:    [["32","White, Susan"],["38","Cory, Charles"],["38","Marvin, Dave"],["34","Fayling, Jason (1)"],["38","Chaney, Felishe"],["32","Canada, Michael"],["38","Lee, Nicola"],["38","Hintz, Michael"],["38","Carlton, Bobby"],["40","Magnus, Chris"],["38","Bookhard, Tracy"]],
+            Saturday:  [],
+          },
+          "Crew 3": {
+            Monday:    [["34","Malone, Rudolph"],["38","Fiore, Ms"],["38","Saxton, Ronald"],["40","Thornton, Larea (2)"],["38","Bobbitt, Kyle (2)"],["38","Lowell, Jeff"],["38","Hume, Nancy"],["38","Duncan, Douglas"],["38","Summerlin, David"],["38","Stoner, Rylee"],["38","Yancey, Charles"]],
+            Tuesday:   [["38","Knideco Office"],["38","Village Park"],["52","Glynn St-Fville"],["38","Hong, Sam"],["32","Jones, Randy"],["38","Altic, Larry"]],
+            Wednesday: [["42","Whitewater Creek"],["26","Nat Cement (2W)"],["34","US Mach & Tool"],["26","Terry Nix Equ (2W)"]],
+            Thursday:  [["34","Northside Baptist"],["38","Black, Danielle"],["34","Baptist Manor"],["38","Creekrise HOA"]],
+            Friday:    [["32","Goodwin, Carole"],["32","Sprayberry, Gail"],["26","Murphy, Buck (2W)"],["38","Umphrey, Pat"],["38","Miller, Eloise"],["36","Boger, Anna"],["34","Harmon, Ray"],["38","McBarnette, Curtis"],["44","Carr, Shane"]],
+            Saturday:  [],
+          },
+          "Crew 4": {
+            Monday:    [["31","VOG"]],
+            Tuesday:   [["31","VOG"],["38","Busch, David"]],
+            Wednesday: [["38","Day, Denise"]],
+            Thursday:  [["38","Hyde, Mike"],["38","Watson, Tamara"],["44","Long, Lara"],["38","Crockett, Andy"],["38","Dietz, Robert"],["40","Girolami, Sharon"],["38","Corrigan, Kevin"],["38","Waugh, Jeff"],["38","Dorrough, Jon"],["38","Tyndal, Ashley"],["38","Paul-Hus, S."],["38","Mayfield, Dale"],["38","Harris, Eddie"],["45","Acalin, Nada"],["38","Jackson, George"],["38","Venturo, Perry"],["38","Burgess, Jim"],["38","Hallmon, Morgan"],["38","Beamer, Scott"],["38","Smith, Robert"],["40","Bradley, Rod"]],
+            Friday:    [["38","Keneally, Sean"],["38","Harper, Sharon"],["34","Sangha1, Sara"],["38","Pryor, Eligha"],["38","Duckett, Fred"],["38","Dhruva, Dr."],["38","Biden, Matt"],["38","Rao, Shiva"],["38","Thompson, Dar"],["38","Clayton, Kathryn"],["32","Brubaker, Ross"],["38","Kator, Steve"],["38","Guthikonda, Sashi"],["38","Nolte, Edward"],["38","Sherman, John"]],
+            Saturday:  [["7","Dhruva Lot (1M)"],["9","Sangha Lot(E3W)"]],
+          },
+          "Crew 5": {
+            Monday:    [["34","Cook, Dr."],["38","Ostertag, Kevin"],["38","DeFelice, Joe"],["38","Smith, Mark"],["34","Echols, Eric"],["26","Higgins, John (2W)"],["32","Garrett, Pam"],["32","Marting, Tim"],["38","Houck, Matthew"],["38","Shaver, Wanda"]],
+            Tuesday:   [["32","Pryor, Denita"],["38","Colwell, Dan"],["32","Beatty, Brian"],["38","Baggett, Stacey"],["44","Walker, Clark"],["40","Scott, Shannon"],["44","Pool, Andie"],["38","Almanza, Hector"],["38","Caudle, David"],["34","Robbins, Brian"],["40","Evans, SuAnna"],["32","Waples, Sharon"],["40","Molet, Tomas"]],
+            Wednesday: [["38","Mucklow Jewelry"],["40","Robinson, Jack"],["38","Taylor, Mitch"],["38","Sanders, Dwayne"],["38","Zimmerman, R."],["40","Vermeychuk, Eliz"],["38","Rover, Robert"],["38","Serkis, Fabian"],["38","Buffington, HE"],["38","Fulvio, Ralph"],["38","Hughes, Victoria"],["38","Richardson, Jimmy"],["38","Fleck, Kathy"]],
+            Thursday:  [["38","Roman, Jorge"],["38","Walker, Rich"],["38","Arrichiello, Dennis"],["32","Kropp, Donna"],["38","Maddox, John"],["38","Scheer, Doug"],["38","Rowland, John"],["38","Faruqi, Huma"],["38","Schuette, Becky"],["38","Goyco, Maria"],["38","Messer, Brian"],["38","Sullivan, Ryan"],["38","Roberts, Ryan"]],
+            Friday:    [["38","Ardenlee"],["38","Bartlett, Janet"],["40","Ashton Park"],["38","White, Beverly"],["38","Anderson, Carol"]],
+            Saturday:  [["26","Kason Ind (2W)"],["26","Kason Food (2W)"],["38","Oak Manor"],["40","Vistawall"],["38","Vassey Dental"]],
+          },
+          "Crew 7": {
+            Monday:    [["38","Kim, Hansoo"],["38","Fowler, Shawn"],["38","Seifert, Tom"],["38","Anderson,Christina"],["38","Yarber, John"],["38","Trigg, James"],["38","Mitchell, Leslee"],["34","Smith, Marty"],["34","Newman, Monica"],["38","Mentzer, Alice"],["38","Shelton, Jerry"],["38","Fong, Cindy"]],
+            Tuesday:   [["38","Roach, Tom"],["38","Blakely, Vern"],["38","Malcolm, Servin"],["38","Davis, Dwayne"],["38","Smith, Marlon"],["38","Heron's Landing"],["38","Rogers, Mike"],["38","Tillman, Brett"],["40","Ruiz, Nicholas"],["26","McEachern,E (2W)"],["38","Kirchner, Darby"],["38","Caldwell, Mike"]],
+            Wednesday: [["38","Chastain, Tina"],["38","Wade, Michael"],["38","Sawtelle, Mike"],["38","Limones, Natasha"],["38","Ponder, Susan"],["40","Johnston, Sean"],["38","Stanfield, Pat"],["38","Bobbitt, Kyle"],["32","Fields, Tommy"],["34","Maple Shade"],["42","Johnson, Kimberly"],["38","Simco, Ben"],["26","Grassi, Debra (2W)"],["38","Townsend, Herb"],["38","Lowery, Candis"]],
+            Thursday:  [["38","Phillips, Dan"],["38","Clemens, Tom"],["38","Mims, Sheila"],["38","McCandless, Justin"],["38","Dennis, Patrick"],["38","Smith, Boone"],["26","Ellis, Gabrielle (2W)"],["38","Salvatore, Kim"],["38","McCague, Thom"],["40","Nielsen, Kevin"]],
+            Friday:    [["38","Amis, Kristin"],["38","Armstrong, Will"],["38","Stevens, Kyle"],["38","Meyers, Keith"],["38","Conrey, Don"],["32","Spencer, Manyla"],["38","Hibbs, Phil"],["12","Lake Park HOA"],["38","Skinner, Mary"],["38","Anderson, Sallie"],["38","Cobb, Patricia"],["38","Woods, Lars"]],
+            Saturday:  [["38","Sons Honda"],["38","Sons Kia"],["38","Felton, Freddie"],["38","Aventure Aviation"],["38","Rinnai"],["38","Rinnai (2)"],["38","Infinity E/L Acad."],["32","K. R. M."],["52","Chick-Fil-A (2720)"],["38","Carmichael-Hemperley"]],
+          },
+          "Coyote650": {
+            Monday:    [["38","Chellaraj, Nat"],["38","Watkins, Jonathan"],["32","Morris, William"],["32","Nixon, Amy"],["38","Sykes, Graham"],["38","File, Nikki"],["38","Frady, Chris"],["38","Ewers, Angela"],["38","Larsen, Larry"],["38","Mathison, Kevin"],["38","Mercado, Julio"],["32","Prokop, Cari"],["38","Dodgen, Brianna"],["38","Behnken, James"],["38","Tillery, Adam"]],
+            Tuesday:   [["38","Burnett, Randy"],["38","Hemmings, Dianne"],["38","de la Cruz, Susan"],["38","Wilson, Gina"],["38","Nix, Ken"],["38","Blalock, Mary"],["38","Costley, Summer"],["34","Smeal, Steve"],["38","Warren, Thomas"],["38","Glover, Bill"],["34","Burkwood HOA"],["34","Pacley, Lisa"],["38","Yarbrough, Amy"],["38","Murray, David"],["38","Thames, William"],["38","Walker, David"],["36","Devane, Sandra"]],
+            Wednesday: [["38","Grosso, Dan"],["32","Kuykendall, S."],["38","Dix, Steve"],["34","Grager, Larry"],["38","Brandenburg, M."],["38","Dempsey, B."],["38","Quattlebaun, S."],["38","Blanks (3), Keith"],["34","Grant, Rudolph"],["38","Craven, Steve"],["38","Holland, Nancy"],["38","Moore, Dee"],["38","Graham, Stephen"],["38","Coccia, Michael"]],
+            Thursday:  [["38","Shell, Tom"],["38","White, Larry"],["34","Munk, Michael"],["34","Gilley, Pat"],["38","Peebles, Michael"],["38","Eslava, Catalina"],["34","Hatfield, Jennifer"],["40","Schaper, Kym"],["38","Lacy,Tim"],["32","Gilbert, Dr."],["38","Evans, Dianna"],["32","Millsapps, Christi"],["38","Hobbs, Terri"],["38","Gray, Mark"],["38","Nix, Terry"],["38","McKinley, Carolyn"]],
+            Friday:    [["38","Amis, Kristin"],["40","Munk, Tyler (2)"],["38","Armstrong, Will"],["38","Stevens, Kyle"],["38","Meyers, Keith"],["38","Conrey, Don"],["32","Spencer, Manyla"],["38","Hibbs, Phil"],["38","Skinner, Mary"],["38","Anderson, Sallie"],["38","Cobb, Patricia"],["38","Woods, Lars"]],
+            Saturday:  [],
+          },
+        };
+
+        const TODAY_DAY = DAYS[Math.min(new Date().getDay() - 1, 5)] || "Monday";
+
+        function getWeekKey() {
+          const now = new Date();
+          const jan1 = new Date(now.getFullYear(), 0, 1);
+          const week = Math.ceil(((now - jan1) / 86400000 + jan1.getDay() + 1) / 7);
+          return `${now.getFullYear()}-W${week}`;
+        }
+
+        function loadState() {
+          try {
+            const raw = localStorage.getItem("clientTracker_v3");
+            if (raw) return JSON.parse(raw);
+          } catch {}
+          return null;
+        }
+
+        function saveState(state) {
+          try { localStorage.setItem("clientTracker_v3", JSON.stringify(state)); } catch {}
+        }
+
+        function buildInitialChecks(data) {
+          const checks = {};
+          Object.entries(data).forEach(([crew, days]) => {
+            checks[crew] = {};
+            Object.entries(days).forEach(([day, clients]) => {
+              checks[crew][day] = clients.map(() => null);
+            });
+          });
+          return checks;
+        }
+
+        function App() {
+          const [clients, setClients] = useState(() => loadState()?.clients || INITIAL_DATA);
+          const [checks, setChecks] = useState(() => loadState()?.checks || buildInitialChecks(INITIAL_DATA));
+          const [completionLog, setCompletionLog] = useState(() => loadState()?.completionLog || []);
+          const [activeDay, setActiveDay] = useState(TODAY_DAY);
+          const [activeTab, setActiveTab] = useState("tracker");
+          const [addModal, setAddModal] = useState(null);
+          const [addForm, setAddForm] = useState({ frq: "38", name: "" });
+          const [confirmReset, setConfirmReset] = useState(false);
+          const [weekKey, setWeekKey] = useState(getWeekKey());
+          const [editingDate, setEditingDate] = useState(null);
+          const [searchQuery, setSearchQuery] = useState("");
+          
+          // Filtro para el Registro (Log)
+          const [logFilter, setLogFilter] = useState("all"); // "all", "day", "month"
+
+          useEffect(() => {
+            saveState({ clients, checks, completionLog, weekKey });
+          }, [clients, checks, completionLog, weekKey]);
+
+          function today() {
+            return new Date().toLocaleDateString("es-MX", { day: "2-digit", month: "2-digit", year: "numeric" });
+          }
+
+          function setStatus(crew, day, idx, newStatus) {
+            setChecks(prevChecks => {
+              const currentStatus = prevChecks[crew][day][idx];
+              const finalStatus = currentStatus === newStatus ? null : newStatus;
+              
+              const newDayChecks = [...prevChecks[crew][day]];
+              newDayChecks[idx] = finalStatus;
+
+              const clientName = clients[crew][day][idx][1];
+              
+              setCompletionLog(prevLog => {
+                let updated = prevLog.filter(e => !(e.crew === crew && e.day === day && e.client === clientName));
+                if (finalStatus) {
+                  updated.push({ crew, day, client: clientName, date: today(), status: finalStatus, id: Date.now() });
+                }
+                return updated;
+              });
+
+              return { ...prevChecks, [crew]: { ...prevChecks[crew], [day]: newDayChecks } };
+            });
+          }
+
+          function removeClient(crew, day, idx) {
+            const clientName = clients[crew][day][idx][1];
+            setClients(prev => ({ ...prev, [crew]: { ...prev[crew], [day]: prev[crew][day].filter((_, i) => i !== idx) } }));
+            setChecks(prev => ({ ...prev, [crew]: { ...prev[crew], [day]: prev[crew][day].filter((_, i) => i !== idx) } }));
+            setCompletionLog(prev => prev.filter(e => !(e.crew === crew && e.day === day && e.client === clientName)));
+          }
+
+          function addClient() {
+            if (!addForm.name.trim()) return;
+            const { crew, day } = addModal;
+            setClients(prev => ({ ...prev, [crew]: { ...prev[crew], [day]: [...prev[crew][day], [addForm.frq, addForm.name.trim()]] } }));
+            setChecks(prev => ({ ...prev, [crew]: { ...prev[crew], [day]: [...prev[crew][day], null] } }));
+            setAddModal(null);
+            setAddForm({ frq: "38", name: "" });
+          }
+
+          function markAllDone(crew, day) {
+            const list = clients[crew][day] || [];
+            setChecks(prev => {
+              const newDayChecks = list.map(() => "done");
+              return { ...prev, [crew]: { ...prev[crew], [day]: newDayChecks } };
+            });
+            setCompletionLog(prev => {
+              const filtered = prev.filter(e => !(e.crew === crew && e.day === day));
+              const newEntries = list.map(([, name]) => ({
+                crew, day, client: name, date: today(), status: "done", id: Date.now() + Math.random()
+              }));
+              return [...filtered, ...newEntries];
+            });
+          }
+
+          function resetWeek() {
+            setChecks(buildInitialChecks(clients));
+            setCompletionLog([]);
+            setWeekKey(getWeekKey());
+            setConfirmReset(false);
+          }
+
+          function saveEditDate() {
+            if (!editingDate) return;
+            setCompletionLog(prev => prev.map(e => e.id === editingDate.id ? { ...e, date: editingDate.date } : e));
+            setEditingDate(null);
+          }
+
+          function toInputDate(d) {
+            if (!d) return ""; const [dd, mm, yyyy] = d.split("/"); return `${yyyy}-${mm}-${dd}`;
+          }
+          function fromInputDate(d) {
+            if (!d) return ""; const [yyyy, mm, dd] = d.split("-"); return `${dd}/${mm}/${yyyy}`;
+          }
+
+
+          // ── Helper: descarga un buffer como archivo ───────────────────
+          async function downloadBuffer(buffer, filename) {
+            const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = filename; a.click();
+            URL.revokeObjectURL(url);
+          }
+
+          // ── Helper: aplica estilo a una celda ExcelJS ─────────────────
+          function sc(cell, bold, hAlign, fgArgb, bgArgb) {
+            cell.font = { bold: !!bold, name: "Arial", size: 10, color: { argb: fgArgb || "FF000000" } };
+            cell.alignment = { horizontal: hAlign || "left", vertical: "middle" };
+            if (bgArgb) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bgArgb } };
+          }
+
+          // ── Helper: borde exterior grueso + líneas internas finas ─────
+          function applyGroupBorder(ws, startRow, endRow, startCol, endCol) {
+            const thick = { style: "medium", color: { argb: "FF374151" } };
+            const thin  = { style: "thin",   color: { argb: "FFD1D5DB" } };
+            for (let r = startRow; r <= endRow; r++) {
+              for (let c = startCol; c <= endCol; c++) {
+                const cell = ws.getRow(r).getCell(c);
+                cell.border = {
+                  top:    r === startRow ? thick : thin,
+                  bottom: r === endRow   ? thick : thin,
+                  left:   c === startCol ? thick : thin,
+                  right:  c === endCol   ? thick : thin,
+                };
+              }
+            }
+          }
+
+          // ── Exportar semana completa ───────────────────────────────────
+          async function exportWeekToExcel() {
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet("ALL");
+
+            // Layout: Crew(1) | Frq(2) | #(3) | Mon(4) | OK(5) | Frq(6) | #(7) | Tue(8) | OK(9) | ...
+            const DAYS_LAYOUT = [
+              { day: "Monday",    nc: 4,  sc_: 5,  fc: 2, nc2: 3  },
+              { day: "Tuesday",   nc: 8,  sc_: 9,  fc: 6, nc2: 7  },
+              { day: "Wednesday", nc: 12, sc_: 13, fc: 10, nc2: 11 },
+              { day: "Thursday",  nc: 16, sc_: 17, fc: 14, nc2: 15 },
+              { day: "Friday",    nc: 20, sc_: 21, fc: 18, nc2: 19 },
+              { day: "Saturday",  nc: 22, sc_: 23, fc: null, nc2: null },
+            ];
+
+            // Anchos
+            ws.getColumn(1).width  = 11;  // Crew
+            ws.getColumn(2).width  = 5;   // Frq Mon
+            ws.getColumn(3).width  = 4;   // # Mon
+            ws.getColumn(4).width  = 22;  // Monday
+            ws.getColumn(5).width  = 14;  // OK
+            ws.getColumn(6).width  = 5;
+            ws.getColumn(7).width  = 4;
+            ws.getColumn(8).width  = 22;  // Tuesday
+            ws.getColumn(9).width  = 14;
+            ws.getColumn(10).width = 5;
+            ws.getColumn(11).width = 4;
+            ws.getColumn(12).width = 22;  // Wednesday
+            ws.getColumn(13).width = 14;
+            ws.getColumn(14).width = 5;
+            ws.getColumn(15).width = 4;
+            ws.getColumn(16).width = 22;  // Thursday
+            ws.getColumn(17).width = 14;
+            ws.getColumn(18).width = 5;
+            ws.getColumn(19).width = 4;
+            ws.getColumn(20).width = 22;  // Friday
+            ws.getColumn(21).width = 14;
+            ws.getColumn(22).width = 22;  // Saturday
+            ws.getColumn(23).width = 14;
+
+            // Encabezado fila 1
+            const hdr = ws.getRow(1);
+            hdr.height = 18;
+            const hdrVals = ["Crew","Frq","#","Monday","OK","Frq","#","Tuesday","OK","Frq","#","Wednesday","OK","Frq","#","Thursday","OK","Frq","#","Friday","OK","Saturday","OK"];
+            hdrVals.forEach((v, i) => {
+              const cell = hdr.getCell(i + 1);
+              cell.value = v;
+              sc(cell, true, "center", "FFFFFFFF", "FF1E293B");
+            });
+
+            let rowNum = 2;
+            const hdrVals2 = ["Crew","Frq","#","Monday","OK","Frq","#","Tuesday","OK","Frq","#","Wednesday","OK","Frq","#","Thursday","OK","Frq","#","Friday","OK","Saturday","OK"];
+
+            Object.entries(clients).forEach(([crew, days]) => {
+              const maxRows = Math.max(...DAYS.map(d => (days[d] || []).length), 1);
+
+              // ── Mini-encabezado del grupo ──
+              const subHdr = ws.getRow(rowNum);
+              subHdr.height = 15;
+              hdrVals2.forEach((v, i) => {
+                const cell = subHdr.getCell(i + 1);
+                cell.value = v;
+                sc(cell, true, "center", "FFFFFFFF", "FF334155");
+              });
+              rowNum += 1;
+
+              for (let i = 0; i < maxRows; i++) {
+                const exRow = ws.getRow(rowNum + i);
+                exRow.height = 14;
+
+                // Crew name en primera fila del bloque
+                if (i === 0) {
+                  const c = exRow.getCell(1);
+                  c.value = crew;
+                  sc(c, true, "left");
+                }
+
+                DAYS_LAYOUT.forEach(({ day, nc, sc_, fc, nc2 }) => {
+                  const list = days[day] || [];
+                  const dayChecksArr = checks[crew]?.[day] || [];
+                  if (i < list.length) {
+                    const [frq, name] = list[i];
+                    const st = dayChecksArr[i];
+                    const bg  = st === "done" ? "FFC6EFCE" : st === "skip" ? "FFFFC7CE" : null;
+                    const fg  = st === "done" ? "FF276221" : st === "skip" ? "FF9C0006" : "FF000000";
+                    const stLabel = st === "done" ? "✔ Realizado" : st === "skip" ? "✘ No realizado" : "";
+
+                    const nameCell = exRow.getCell(nc);
+                    nameCell.value = name;
+                    sc(nameCell, false, "left", fg, bg);
+
+                    const stCell = exRow.getCell(sc_);
+                    stCell.value = stLabel;
+                    sc(stCell, !!st, "center", fg, bg);
+
+                    if (fc !== null) {
+                      const frqCell = exRow.getCell(fc);
+                      frqCell.value = Number(frq) || frq;
+                      sc(frqCell, false, "center", fg, bg);
+                      const numCell = exRow.getCell(nc2);
+                      numCell.value = i + 1;
+                      sc(numCell, false, "center", fg, bg);
+                    }
+                  }
+                });
+              }
+              // Borde exterior: incluye el mini-encabezado + datos
+              applyGroupBorder(ws, rowNum - 1, rowNum + maxRows - 1, 1, 23);
+              rowNum += maxRows + 2;
+            });
+
+            const buf = await wb.xlsx.writeBuffer();
+            downloadBuffer(buf, `WorkTracker_${weekKey}.xlsx`);
+          }
+
+          // ── Exportar día activo ────────────────────────────────────────
+          async function exportDayToExcel() {
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet(activeDay);
+
+            ws.getColumn(1).width = 11;
+            ws.getColumn(2).width = 5;
+            ws.getColumn(3).width = 4;
+            ws.getColumn(4).width = 24;
+            ws.getColumn(5).width = 15;
+
+            const hdr = ws.getRow(1);
+            hdr.height = 18;
+            [activeDay === "Monday" ? "Crew" : "Crew", "Frq", "#", activeDay, "Estado"].forEach((v, i) => {
+              const cell = hdr.getCell(i + 1);
+              cell.value = ["Crew","Frq","#",activeDay,"Estado"][i];
+              sc(cell, true, "center", "FFFFFFFF", "FF1E293B");
+            });
+
+            let rowNum = 2;
+            Object.entries(clients).forEach(([crew, days]) => {
+              const list = days[activeDay] || [];
+              const dayChecksArr = checks[crew]?.[activeDay] || [];
+              if (list.length === 0) return;
+              list.forEach(([frq, name], i) => {
+                const exRow = ws.getRow(rowNum + i);
+                exRow.height = 14;
+                const st = dayChecksArr[i];
+                const bg  = st === "done" ? "FFC6EFCE" : st === "skip" ? "FFFFC7CE" : null;
+                const fg  = st === "done" ? "FF276221" : st === "skip" ? "FF9C0006" : "FF000000";
+                const stLabel = st === "done" ? "✔ Realizado" : st === "skip" ? "✘ No realizado" : "";
+
+                if (i === 0) { const c = exRow.getCell(1); c.value = crew; sc(c, true, "left", fg, bg); }
+                const c2 = exRow.getCell(2); c2.value = Number(frq)||frq; sc(c2, false, "center", fg, bg);
+                const c3 = exRow.getCell(3); c3.value = i+1;             sc(c3, false, "center", fg, bg);
+                const c4 = exRow.getCell(4); c4.value = name;            sc(c4, false, "left",   fg, bg);
+                const c5 = exRow.getCell(5); c5.value = stLabel;         sc(c5, !!st, "center",  fg, bg);
+              });
+              // Borde exterior del bloque de crew
+              applyGroupBorder(ws, rowNum, rowNum + list.length - 1, 1, 5);
+              rowNum += list.length + 2;
+            });
+
+            const buf = await wb.xlsx.writeBuffer();
+            downloadBuffer(buf, `Ruta_${activeDay}_${weekKey}.xlsx`);
+          }
+
+          // ── Exportar historial filtrado ────────────────────────────────
+          async function exportLogToExcel() {
+            const wb = new ExcelJS.Workbook();
+            const filterLabel = logFilter === "day" ? "Hoy" : logFilter === "month" ? "Mes" : "Semana";
+            const ws = wb.addWorksheet(`Historial_${filterLabel}`);
+
+            ws.getColumn(1).width = 17;
+            ws.getColumn(2).width = 13;
+            ws.getColumn(3).width = 13;
+            ws.getColumn(4).width = 28;
+            ws.getColumn(5).width = 14;
+
+            const hdr = ws.getRow(1);
+            hdr.height = 18;
+            ["Estado","Crew","Día","Cliente","Fecha"].forEach((v, i) => {
+              const cell = hdr.getCell(i + 1);
+              cell.value = v;
+              sc(cell, true, "center", "FFFFFFFF", "FF1E293B");
+            });
+
+            filteredLogs.forEach((e, i) => {
+              const exRow = ws.getRow(i + 2);
+              exRow.height = 14;
+              const st = e.status;
+              const bg = st === "done" ? "FFC6EFCE" : "FFFFC7CE";
+              const fg = st === "done" ? "FF276221" : "FF9C0006";
+              const stLabel = st === "done" ? "✔ Realizado" : "✘ No realizado";
+              const vals = [stLabel, e.crew, e.day, e.client, e.date];
+              vals.forEach((v, ci) => {
+                const cell = exRow.getCell(ci + 1);
+                cell.value = v;
+                sc(cell, ci === 0, ci === 0 ? "center" : "left", fg, bg);
+              });
+            });
+
+            if (filteredLogs.length > 0) applyGroupBorder(ws, 1, filteredLogs.length + 1, 1, 5);
+
+            const buf = await wb.xlsx.writeBuffer();
+            downloadBuffer(buf, `Historial_${filterLabel}_${weekKey}.xlsx`);
+          }
+
+          // Lógica de filtrado de logs
+          const filteredLogs = completionLog.filter(entry => {
+            if (logFilter === "all") return true;
+            
+            const [entryDay, entryMonth, entryYear] = entry.date.split("/");
+            const todayDate = new Date();
+            const currentDayStr = String(todayDate.getDate()).padStart(2, '0');
+            const currentMonthStr = String(todayDate.getMonth() + 1).padStart(2, '0');
+            const currentYearStr = String(todayDate.getFullYear());
+
+            if (logFilter === "day") {
+                return entryDay === currentDayStr && entryMonth === currentMonthStr && entryYear === currentYearStr;
+            }
+            if (logFilter === "month") {
+                return entryMonth === currentMonthStr && entryYear === currentYearStr;
+            }
+            return true;
+          });
+
+          const crewColors = {
+            "Crew 1": "#1e40af", "Crew 2": "#065f46", "Crew 3": "#7c3aed",
+            "Crew 4": "#b45309", "Crew 5": "#be185d", "Crew 7": "#0e7490", "Coyote650": "#6b21a8",
+          };
+          const dayColors = {
+            Monday: "#dbeafe", Tuesday: "#dcfce7", Wednesday: "#fef9c3",
+            Thursday: "#fce7f3", Friday: "#f3e8ff", Saturday: "#ffedd5",
+          };
+
+          function rowStyle(status, isLast) {
+            const base = { display: "flex", alignItems: "center", padding: "10px 16px", gap: 12, borderBottom: isLast ? "none" : "1px solid #f1f5f9" };
+            if (status === "done") return { ...base, background: "#f0fdf4" };
+            if (status === "skip") return { ...base, background: "#fff5f5" };
+            return base;
+          }
+
+          return (
+            <div style={{ minHeight: "100vh" }}>
+              {/* Header */}
+              <header style={{ background: "#1e293b", color: "white", padding: "16px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 22, fontWeight: 700 }}>🌿 Work Tracker</div>
+                  <div style={{ fontSize: 13, color: "#94a3b8", marginTop: 2 }}>Semana Actual: {weekKey}</div>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button onClick={() => setActiveTab("tracker")} style={{ padding: "8px 18px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: activeTab === "tracker" ? "#3b82f6" : "#334155", color: "white" }}>📋 Tracker</button>
+                  <button onClick={() => setActiveTab("log")} style={{ padding: "8px 18px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: activeTab === "log" ? "#3b82f6" : "#334155", color: "white" }}>📅 Registro ({completionLog.length})</button>
+                  <button onClick={() => setConfirmReset(true)} style={{ padding: "8px 18px", borderRadius: 8, border: "none", cursor: "pointer", fontWeight: 600, background: "#dc2626", color: "white" }}>🔄 Nueva Semana</button>
+                </div>
+              </header>
+
+              {/* Leyenda fija */}
+              <div className="no-print" style={{ background: "#f1f5f9", borderBottom: "1px solid #e2e8f0", padding: "10px 24px", display: "flex", gap: 20, flexWrap: "wrap", fontSize: 13, color: "#475569" }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 3, background: "#22c55e" }}></span> Realizado</span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: 3, background: "#ef4444" }}></span> No realizado</span>
+              </div>
+
+              {/* Modales (Ocultos automáticamente en impresión) */}
+              {confirmReset && (
+                <div className="modal" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <div style={{ background: "white", borderRadius: 12, padding: 32, maxWidth: 360, width: "90%", textAlign: "center" }}>
+                    <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>¿Reiniciar semana?</div>
+                    <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
+                      <button onClick={() => setConfirmReset(false)} style={{ padding: "10px 24px", borderRadius: 8, border: "1px solid #e2e8f0" }}>Cancelar</button>
+                      <button onClick={resetWeek} style={{ padding: "10px 24px", borderRadius: 8, border: "none", background: "#dc2626", color: "white" }}>Reiniciar</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {addModal && (
+                <div className="modal" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <div style={{ background: "white", borderRadius: 12, padding: 28, maxWidth: 380, width: "90%" }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>➕ Agregar Cliente</div>
+                    <input value={addForm.name} onChange={e => setAddForm(p => ({ ...p, name: e.target.value }))} placeholder="Apellido, Nombre" style={{ width: "100%", padding: "8px 12px", marginBottom: 12, boxSizing: "border-box" }} />
+                    <input value={addForm.frq} onChange={e => setAddForm(p => ({ ...p, frq: e.target.value }))} style={{ width: 80, padding: "8px 12px", marginBottom: 20 }} />
+                    <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                      <button onClick={() => setAddModal(null)} style={{ padding: "8px 18px" }}>Cancelar</button>
+                      <button onClick={addClient} style={{ padding: "8px 18px", background: "#3b82f6", color: "white" }}>Agregar</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {editingDate && (
+                <div className="modal" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <div style={{ background: "white", borderRadius: 12, padding: 28, maxWidth: 340, width: "90%" }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>✏️ Editar fecha</div>
+                    <input type="date" value={toInputDate(editingDate.date)} onChange={e => setEditingDate(p => ({ ...p, date: fromInputDate(e.target.value) }))} style={{ width: "100%", padding: "8px 12px", marginBottom: 20, boxSizing: "border-box" }} />
+                    <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                      <button onClick={() => setEditingDate(null)} style={{ padding: "8px 18px" }}>Cancelar</button>
+                      <button onClick={saveEditDate} style={{ padding: "8px 18px", background: "#3b82f6", color: "white" }}>Guardar</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* VISTA DEL TRACKER (POR DIAS) */}
+              {activeTab === "tracker" && (
+                <div style={{ padding: "16px 24px" }}>
+                  {/* Selector de días e Imprimir Día */}
+                  <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 20, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: 8, overflowX: "auto" }}>
+                      {DAYS.map(day => (
+                        <button key={day} onClick={() => { setActiveDay(day); setSearchQuery(""); }} style={{ padding: "10px 20px", borderRadius: 20, border: "none", cursor: "pointer", fontWeight: 600, background: activeDay === day ? "#1e293b" : dayColors[day], color: activeDay === day ? "white" : "#374151" }}>
+                          {day}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <input className="search-input" placeholder="🔍 Buscar cliente..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                      <button onClick={exportDayToExcel} style={{ padding: "10px 22px", borderRadius: 8, border: "none", background: "#1d6f42", color: "white", fontWeight: "bold", cursor: "pointer" }}>📥 Excel Día</button>
+                      <button onClick={exportWeekToExcel} style={{ padding: "10px 22px", borderRadius: 8, border: "none", background: "#15803d", color: "white", fontWeight: "bold", cursor: "pointer" }}>📊 Excel Semana</button>
+                    </div>
+                  </div>
+
+                  {/* Resumen del día */}
+                  {(() => {
+                    let totalDone = 0, totalSkip = 0, totalAll = 0;
+                    Object.entries(clients).forEach(([crew, days]) => {
+                      const list = days[activeDay] || [];
+                      const ch = checks[crew]?.[activeDay] || [];
+                      totalAll += list.length;
+                      totalDone += ch.filter(s => s === "done").length;
+                      totalSkip += ch.filter(s => s === "skip").length;
+                    });
+                    const pending = totalAll - totalDone - totalSkip;
+                    const pct = totalAll > 0 ? Math.round((totalDone / totalAll) * 100) : 0;
+                    return (
+                      <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+                        {[
+                          { label: "✅ Realizados", val: totalDone, color: "#22c55e", bg: "#f0fdf4" },
+                          { label: "❌ No realizados", val: totalSkip, color: "#ef4444", bg: "#fff5f5" },
+                          { label: "⏳ Pendientes", val: pending, color: "#f59e0b", bg: "#fffbeb" },
+                          { label: "📋 Total", val: totalAll, color: "#3b82f6", bg: "#eff6ff" },
+                        ].map(({ label, val, color, bg }) => (
+                          <div key={label} style={{ background: bg, border: `1px solid ${color}30`, borderRadius: 10, padding: "10px 18px", flex: 1, minWidth: 120, textAlign: "center" }}>
+                            <div style={{ fontSize: 22, fontWeight: 800, color }}>{val}</div>
+                            <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{label}</div>
+                          </div>
+                        ))}
+                        <div style={{ background: "white", border: "1px solid #e2e8f0", borderRadius: 10, padding: "10px 18px", flex: 2, minWidth: 180, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "#475569", marginBottom: 4 }}>
+                            <span>Progreso del día</span><span style={{ fontWeight: 700, color: "#22c55e" }}>{pct}%</span>
+                          </div>
+                          <div className="progress-bar-bg">
+                            <div className="progress-bar-fill" style={{ width: `${pct}%`, background: pct === 100 ? "#22c55e" : "#3b82f6" }} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Lista de Cuadrillas */}
+                  {Object.entries(clients).map(([crew, days]) => {
+                    const dayClients = days[activeDay] || [];
+                    const dayChecksArr = checks[crew]?.[activeDay] || [];
+                    const done = dayChecksArr.filter(s => s === "done").length;
+                    const skipped = dayChecksArr.filter(s => s === "skip").length;
+                    const total = dayClients.length;
+                    const crewPct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+                    // Filtrar por búsqueda
+                    const filteredClients = searchQuery.trim()
+                      ? dayClients.map((c, i) => ({ c, i })).filter(({ c }) => c[1].toLowerCase().includes(searchQuery.toLowerCase()))
+                      : dayClients.map((c, i) => ({ c, i }));
+
+                    if (searchQuery.trim() && filteredClients.length === 0) return null;
+
+                    return (
+                      <div key={crew} className="crew-card" style={{ background: "white", borderRadius: 12, marginBottom: 20, border: "1px solid #e2e8f0", overflow: "hidden" }}>
+                        <div style={{ background: crewColors[crew] || "#374151", color: "white", padding: "12px 20px" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                            <span style={{ fontWeight: 700, fontSize: 16 }}>{crew}</span>
+                            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                              <span style={{ fontSize: 13 }}>✅ {done} / {total} — ❌ {skipped}</span>
+                              <button className="mark-all-btn" onClick={() => markAllDone(crew, activeDay)} style={{ background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.3)", color: "white", padding: "4px 10px", borderRadius: 6, cursor: "pointer", fontSize: 12 }}>✔ Todos</button>
+                              <button onClick={() => setAddModal({ crew, day: activeDay })} style={{ background: "rgba(255,255,255,0.2)", border: "none", color: "white", padding: "5px 10px", borderRadius: 6, cursor: "pointer" }}>+ Agregar</button>
+                            </div>
+                          </div>
+                          <div className="progress-bar-bg" style={{ background: "rgba(255,255,255,0.25)" }}>
+                            <div className="progress-bar-fill" style={{ width: `${crewPct}%`, background: crewPct === 100 ? "#4ade80" : "rgba(255,255,255,0.85)" }} />
+                          </div>
+                        </div>
+                        <div style={{ padding: "4px 0" }}>
+                          {total === 0 ? (
+                            <div style={{ padding: "20px", color: "#94a3b8", textAlign: 'center', fontSize: 14 }}>Sin clientes asignados</div>
+                          ) : filteredClients.map(({ c: [frq, name], i: idx }) => {
+                            const status = dayChecksArr[idx] || null;
+                            const isLast = idx === total - 1;
+                            return (
+                              <div key={idx} style={rowStyle(status, isLast)}>
+                                <input type="checkbox" checked={status === "done"} onChange={() => setStatus(crew, activeDay, idx, "done")} style={{ width: 18, height: 18 }} />
+                                <input type="checkbox" checked={status === "skip"} onChange={() => setStatus(crew, activeDay, idx, "skip")} style={{ width: 18, height: 18 }} />
+                                <span style={{ fontSize: 12, fontWeight: 800, background: "#1e293b", color: "#facc15", padding: "3px 6px", borderRadius: 4 }}>{frq}</span>
+                                <span style={{ flex: 1, fontSize: 14, textDecoration: status === "done" ? "line-through" : "none" }}>
+                                  {name} {status && `(${status === 'done' ? '✅ Realizado' : '❌ Saltado'})`}
+                                </span>
+                                <button onClick={() => removeClient(crew, activeDay, idx)} style={{ background: "none", border: "none", color: "#ef4444", cursor: "pointer" }}>✕</button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* VISTA DEL LOG (REPORTES SEMANALES / MENSUALES / DIARIOS) */}
+              {activeTab === "log" && (
+                <div style={{ padding: "16px 24px" }}>
+                  {/* Filtros e Impresión del Historial */}
+                  <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 20, flexWrap: "wrap", background: "#f1f5f9", padding: 16, borderRadius: 12 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <span style={{ fontWeight: "bold", fontSize: 14, color: "#475569" }}>Filtrar historial por:</span>
+                        <select value={logFilter} onChange={e => setLogFilter(e.target.value)} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 14 }}>
+                            <option value="all">Toda la Semana Actual ({completionLog.length})</option>
+                            <option value="day">Solo Hoy (Día)</option>
+                            <option value="month">Todo el Mes en Curso</option>
+                        </select>
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button onClick={exportLogToExcel} style={{ padding: "10px 22px", borderRadius: 8, border: "none", background: "#1d6f42", color: "white", fontWeight: "bold", cursor: "pointer" }}>📥 Descargar Excel</button>
+                    </div>
+                  </div>
+
+                  {/* Tabla de Resultados */}
+                  <div style={{ background: "white", borderRadius: 12, border: "1px solid #e2e8f0", overflow: "hidden" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, textAlign: "left" }}>
+                      <thead>
+                        <tr style={{ background: "#1e293b", color: "white" }}>
+                          {["Estado", "Crew", "Día Asignado", "Cliente", "Fecha de Registro"].map(h => (
+                            <th key={h} style={{ padding: "12px 16px" }}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredLogs.length === 0 ? (
+                          <tr>
+                            <td colSpan="5" style={{ padding: 30, textAlign: "center", color: "#94a3b8" }}>No hay registros que coincidan con el filtro seleccionado.</td>
+                          </tr>
+                        ) : filteredLogs.map((entry) => (
+                          <tr key={entry.id} style={{ borderBottom: "1px solid #f1f5f9", background: entry.status === "done" ? "#f0fdf4" : "#fff5f5" }}>
+                            <td style={{ padding: "12px 16px", fontWeight: "bold" }}>{entry.status === "done" ? "✅ Realizado" : "❌ No realizado"}</td>
+                            <td style={{ padding: "12px 16px" }}>{entry.crew}</td>
+                            <td style={{ padding: "12px 16px" }}>{entry.day}</td>
+                            <td style={{ padding: "12px 16px" }}>{entry.client}</td>
+                            <td style={{ padding: "12px 16px" }}>
+                              {entry.date}
+                              <button className="no-print" onClick={() => setEditingDate({ id: entry.id, date: entry.date, client: entry.client })} style={{ marginLeft: 8, padding: "2px 6px", cursor: "pointer" }}>✏️</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
